@@ -268,6 +268,8 @@ export default function HomePage() {
       if (item.folder) lines.push("- Folder: " + item.folder);
       if (item.tags?.length) lines.push("- Tags: " + item.tags.join(", "));
       if (item.description) lines.push("- Description: " + item.description);
+      const relatedNames = (item.relatedIds ?? []).map((id) => resources.find((candidate) => candidate.id === id)?.title).filter((name): name is string => Boolean(name));
+      if (relatedNames.length) lines.push("- Related resources: " + relatedNames.join(", "));
       lines.push("", item.content || "_No body content._", "", "---", "");
     });
     const blob = new Blob([lines.join(String.fromCharCode(10))], { type: "text/markdown;charset=utf-8" });
