@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 type Category = "Projects" | "Documents" | "Code Library" | "Tools & Applications" | "Lists & Checklists" | "Ideas" | "Prompts & AI Outputs";
-type Resource = { id: string; title: string; description: string; category: Category; createdAt: string };
+type Resource = { id: string; title: string; description: string; content: string; category: Category; createdAt: string; updatedAt?: string };
 
 const categories: { icon: string; title: Category; description: string }[] = [
   { icon: "▦", title: "Projects", description: "Keep related work, files, tasks, and ideas together." },
@@ -24,8 +24,11 @@ export default function HomePage() {
   const [query, setQuery] = useState("");
   const [resources, setResources] = useState<Resource[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [content, setContent] = useState("");
   const [category, setCategory] = useState<Category>("Projects");
   const [notice, setNotice] = useState("");
 
@@ -34,7 +37,10 @@ export default function HomePage() {
     if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
     try {
       const saved = window.localStorage.getItem(storageKey);
-      if (saved) setResources(JSON.parse(saved) as Resource[]);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Resource[];
+        setResources(parsed.map((item) => ({ ...item, content: item.content ?? "" })));
+      }
     } catch {
       window.localStorage.removeItem(storageKey);
     }
@@ -58,7 +64,7 @@ export default function HomePage() {
   const visibleResources = useMemo(() => resources.filter((item) => {
     const pageMatch = activePage === "Home" || item.category === activePage;
     const q = query.trim().toLowerCase();
-    return pageMatch && (!q || item.title.toLowerCase().includes(q) || item.description.toLowerCase().includes(q) || item.category.toLowerCase().includes(q));
+    return pageMatch && (!q || item.title.toLowerCase().includes(q) || item.description.toLowerCase().includes(q) || item.content.toLowerCase().includes(q) || item.category.toLowerCase().includes(q));
   }), [activePage, query, resources]);
 
   function showNotice(message: string) {
@@ -66,23 +72,51 @@ export default function HomePage() {
     window.setTimeout(() => setNotice(""), 3500);
   }
 
+  function resetDraft() {
+    setTitle("");
+    setDescription("");
+    setContent("");
+    setCategory(activePage === "Home" ? "Projects" : activePage as Category);
+  }
+
   function createResource(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim()) return;
-    const item: Resource = {
-      id: crypto.randomUUID(),
-      title: title.trim(),
-      description: description.trim(),
-      category,
-      createdAt: new Date().toISOString(),
-    };
+    const now = new Date().toISOString();
+    const item: Resource = { id: crypto.randomUUID(), title: title.trim(), description: description.trim(), content, category, createdAt: now, updatedAt: now };
     setResources((current) => [item, ...current]);
     setActivePage(category);
     setQuery("");
     setCreateOpen(false);
-    setTitle("");
-    setDescription("");
+    resetDraft();
     showNotice("Created " + item.title + " in " + category + ".");
+  }
+
+  function openEditor(item: Resource) {
+    setEditingId(item.id);
+    setTitle(item.title);
+    setDescription(item.description);
+    setContent(item.content ?? "");
+    setCategory(item.category);
+    setEditorOpen(true);
+  }
+
+  function saveResource(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingId || !title.trim()) return;
+    setResources((current) => current.map((item) => item.id === editingId
+      ? { ...item, title: title.trim(), description: description.trim(), content, category, updatedAt: new Date().toISOString() }
+      : item));
+    setEditorOpen(false);
+    setEditingId(null);
+    showNotice("Changes saved.");
+  }
+
+  function deleteResource(id: string) {
+    setResources((current) => current.filter((item) => item.id !== id));
+    setEditorOpen(false);
+    setEditingId(null);
+    showNotice("Resource deleted.");
   }
 
   const toggleTheme = () => setTheme((current) => current === "dark" ? "light" : "dark");
@@ -107,7 +141,7 @@ export default function HomePage() {
         </nav>
         <div className="sidebar-bottom">
           <button className="nav-item" onClick={() => showNotice("AI instructions will be available when ChatGPT integration is added.")}><span className="nav-icon">⌘</span><span className="nav-text">AI Instructions</span></button>
-          <button className="nav-item" onClick={() => showNotice("Version history is planned for the storage and editing stage.")}><span className="nav-icon">↺</span><span className="nav-text">Edit History</span></button>
+          <button className="nav-item" onClick={() => showNotice("Version history is planned for a later stage.")}><span className="nav-icon">↺</span><span className="nav-text">Edit History</span></button>
           <button className="nav-item" onClick={toggleTheme}><span className="nav-icon">{theme === "dark" ? "☼" : "☾"}</span><span className="nav-text">Switch to {theme === "dark" ? "light" : "dark"} theme</span></button>
         </div>
       </aside>
@@ -127,7 +161,7 @@ export default function HomePage() {
             <h1>{home ? "Good to have you here." : activePage}</h1>
             <p className="subtitle">{home ? "A central place for your projects, ideas, and work." : categories.find((item) => item.title === activePage)?.description}</p>
           </div>
-          <button className="primary-button" onClick={() => { setCategory(home ? "Projects" : activePage as Category); setTitle(""); setDescription(""); setCreateOpen(true); }}>＋ Create new</button>
+          <button className="primary-button" onClick={() => { resetDraft(); setCreateOpen(true); }}>＋ Create new</button>
         </div>
 
         <div className="search-wrap">
@@ -162,9 +196,11 @@ export default function HomePage() {
                 {visibleResources.map((item) => (
                   <article className="resource-row" key={item.id}>
                     <div className="resource-type">{categories.find((entry) => entry.title === item.category)?.icon}</div>
-                    <div className="resource-info"><strong>{item.title}</strong><span>{item.description || item.category}</span></div>
+                    <button className="resource-open" onClick={() => openEditor(item)} aria-label={"Open " + item.title}>
+                      <span className="resource-info"><strong>{item.title}</strong><span>{item.description || (item.content ? item.content.slice(0, 110) : item.category)}</span></span>
+                    </button>
                     <span className="resource-category">{item.category}</span>
-                    <button className="delete-button" onClick={() => setResources((current) => current.filter((resource) => resource.id !== item.id))} aria-label={"Delete " + item.title}>×</button>
+                    <button className="delete-button" onClick={() => deleteResource(item.id)} aria-label={"Delete " + item.title}>×</button>
                   </article>
                 ))}
               </div>
@@ -173,7 +209,7 @@ export default function HomePage() {
                 <div className="empty-state-icon">＋</div>
                 <h3>{query ? "No matching resources" : "Nothing here yet"}</h3>
                 <p>{query ? "Try a different search term." : "Create your first item to start building this collection."}</p>
-                {!query && <button className="secondary-button" onClick={() => { setCategory(activePage as Category); setTitle(""); setDescription(""); setCreateOpen(true); }}>Create first item</button>}
+                {!query && <button className="secondary-button" onClick={() => { resetDraft(); setCreateOpen(true); }}>Create first item</button>}
               </div>
             )}
           </>
@@ -190,20 +226,40 @@ export default function HomePage() {
 
       {createOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setCreateOpen(false); }}>
-          <section className="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title">
+          <section className="create-modal editor-modal" role="dialog" aria-modal="true" aria-labelledby="create-title">
             <div className="modal-heading"><div><div className="eyebrow">NEW WORKSPACE ITEM</div><h2 id="create-title">Create something</h2></div><button className="close-button" onClick={() => setCreateOpen(false)} aria-label="Close">×</button></div>
             <form onSubmit={createResource}>
               <label className="field-label" htmlFor="resource-category">Resource type</label>
-              <select id="resource-category" value={category} onChange={(event) => setCategory(event.target.value as Category)}>
-                {categories.map((item) => <option key={item.title} value={item.title}>{item.title}</option>)}
-              </select>
+              <select id="resource-category" value={category} onChange={(event) => setCategory(event.target.value as Category)}>{categories.map((item) => <option key={item.title} value={item.title}>{item.title}</option>)}</select>
               <label className="field-label" htmlFor="resource-title">Title</label>
               <input id="resource-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Give it a name..." maxLength={100} required autoFocus />
               <label className="field-label" htmlFor="resource-description">Description <span>(optional)</span></label>
-              <textarea id="resource-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What is this item about?" rows={3} maxLength={500} />
+              <textarea id="resource-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="A short summary..." rows={2} maxLength={500} />
+              <label className="field-label" htmlFor="resource-content">Content</label>
+              <textarea id="resource-content" className="content-editor" value={content} onChange={(event) => setContent(event.target.value)} placeholder="Start writing here..." rows={10} />
               <div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setCreateOpen(false)}>Cancel</button><button type="submit" className="primary-button">Create item</button></div>
             </form>
-            <p className="storage-note">Items are currently saved in this browser only. Cloud storage and account sync will be added in a later step.</p>
+            <p className="storage-note">Items are currently saved in this browser only. Cloud storage and account sync will be added later.</p>
+          </section>
+        </div>
+      )}
+
+      {editorOpen && (
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditorOpen(false); }}>
+          <section className="create-modal editor-modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+            <div className="modal-heading"><div><div className="eyebrow">RESOURCE EDITOR</div><h2 id="edit-title">Edit resource</h2></div><button className="close-button" onClick={() => setEditorOpen(false)} aria-label="Close">×</button></div>
+            <form onSubmit={saveResource}>
+              <label className="field-label" htmlFor="edit-category">Resource type</label>
+              <select id="edit-category" value={category} onChange={(event) => setCategory(event.target.value as Category)}>{categories.map((item) => <option key={item.title} value={item.title}>{item.title}</option>)}</select>
+              <label className="field-label" htmlFor="edit-title-input">Title</label>
+              <input id="edit-title-input" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} required autoFocus />
+              <label className="field-label" htmlFor="edit-description">Description <span>(optional)</span></label>
+              <textarea id="edit-description" value={description} onChange={(event) => setDescription(event.target.value)} rows={2} maxLength={500} />
+              <label className="field-label" htmlFor="edit-content">Content</label>
+              <textarea id="edit-content" className="content-editor" value={content} onChange={(event) => setContent(event.target.value)} placeholder="Write, paste, or edit your content here..." rows={14} />
+              <div className="editor-footer"><button type="button" className="text-danger" onClick={() => editingId && deleteResource(editingId)}>Delete resource</button><div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setEditorOpen(false)}>Cancel</button><button type="submit" className="primary-button">Save changes</button></div></div>
+            </form>
+            <p className="storage-note">Your changes are saved in this browser. Cloud sync and version history are not enabled yet.</p>
           </section>
         </div>
       )}
