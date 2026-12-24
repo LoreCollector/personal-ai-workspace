@@ -23,6 +23,7 @@ export default function HomePage() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [query, setQuery] = useState("");
   const [resources, setResources] = useState<Resource[]>([]);
+  const [storageLoaded, setStorageLoaded] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -43,10 +44,12 @@ export default function HomePage() {
       const saved = window.localStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved) as Resource[];
+        if (!Array.isArray(parsed)) throw new Error("Saved workspace data is not a resource list.");
         setResources(parsed.map((item) => ({ ...item, content: item.content ?? "", folder: item.folder ?? "", tags: Array.isArray(item.tags) ? item.tags : [], pinned: item.pinned ?? false, archived: item.archived ?? false })));
       }
+      setStorageLoaded(true);
     } catch {
-      window.localStorage.removeItem(storageKey);
+      setNotice("Saved browser data could not be read. It has been left untouched to avoid overwriting it.");
     }
   }, []);
 
@@ -56,8 +59,13 @@ export default function HomePage() {
   }, [theme]);
 
   useEffect(() => {
-    window.localStorage.setItem(storageKey, JSON.stringify(resources));
-  }, [resources]);
+    if (!storageLoaded) return;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(resources));
+    } catch {
+      setNotice("Browser storage is full or unavailable. Export a backup and avoid closing this tab until your data is safe.");
+    }
+  }, [resources, storageLoaded]);
 
   const visibleCategories = useMemo(() => categories.filter((item) => {
     const pageMatch = activePage === "Home" || item.title === activePage;
@@ -228,7 +236,9 @@ export default function HomePage() {
       <main className="main">
         <div className="topbar">
           <div className="breadcrumb">Personal workspace / {activePage}</div>
-          <div className="top-actions">\n            <button className="backup-button" onClick={exportBackup}>↓ Export backup</button>\n            <label className="backup-button import-backup">↑ Import backup<input type="file" accept="application/json,.json" onChange={importBackup} /></label>
+          <div className="top-actions">
+            <button className="backup-button" onClick={exportBackup}>↓ Export backup</button>
+            <label className="backup-button import-backup">↑ Import backup<input type="file" accept="application/json,.json" onChange={importBackup} /></label>
             <button className="icon-button theme-button" onClick={toggleTheme} aria-label="Toggle color theme">{theme === "dark" ? "☼" : "☾"}</button>
             <span className="profile-chip">Personal workspace</span>
           </div>
