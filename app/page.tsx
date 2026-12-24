@@ -201,6 +201,14 @@ export default function HomePage() {
         }
         if (item.content !== undefined && typeof item.content !== "string") throw new Error("A resource has invalid content. No data was changed.");
         if (item.tags !== undefined && (!Array.isArray(item.tags) || !item.tags.every((tag) => typeof tag === "string"))) throw new Error("A resource has invalid tags. No data was changed.");
+        if (item.history !== undefined && !Array.isArray(item.history)) throw new Error("A resource has invalid version history. No data was changed.");
+        if (Array.isArray(item.history)) {
+          for (const rawVersion of item.history) {
+            if (!rawVersion || typeof rawVersion !== "object") throw new Error("A resource has invalid version history. No data was changed.");
+            const version = rawVersion as Record<string, unknown>;
+            if (typeof version.id !== "string" || typeof version.savedAt !== "string" || typeof version.title !== "string" || typeof version.description !== "string" || typeof version.content !== "string" || typeof version.category !== "string" || !validCategories.includes(version.category as Category) || typeof version.folder !== "string" || !Array.isArray(version.tags) || !version.tags.every((tag) => typeof tag === "string")) throw new Error("A resource has invalid version history. No data was changed.");
+          }
+        }
         return {
           id: item.id, title: item.title, description: item.description,
           content: typeof item.content === "string" ? item.content : "",
@@ -209,6 +217,7 @@ export default function HomePage() {
           folder: typeof item.folder === "string" ? item.folder : "",
           tags: Array.isArray(item.tags) ? item.tags as string[] : [],
           pinned: item.pinned === true, archived: item.archived === true,
+          history: Array.isArray(item.history) ? item.history as ResourceVersion[] : [],
         } satisfies Resource;
       });
       const existingIds = new Set(resources.map((item) => item.id));
