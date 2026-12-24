@@ -102,3 +102,36 @@ drop policy if exists "Users can delete their own workspace files" on storage.ob
 create policy "Users can delete their own workspace files"
   on storage.objects for delete
   using (bucket_id = 'workspace-files' and (storage.foldername(name))[1] = auth.uid()::text);
+
+
+-- Optional links between resources, constrained to the same authenticated owner.
+create table if not exists public.workspace_resource_links (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  resource_id uuid not null,
+  related_resource_id uuid not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, resource_id, related_resource_id),
+  check (resource_id <> related_resource_id),
+  foreign key (resource_id, user_id) references public.workspace_resources(id, user_id) on delete cascade,
+  foreign key (related_resource_id, user_id) references public.workspace_resources(id, user_id) on delete cascade
+);
+
+create index if not exists workspace_resource_links_related_idx
+  on public.workspace_resource_links (user_id, related_resource_id);
+
+alter table public.workspace_resource_links enable row level security;
+
+drop policy if exists "Users can read their own resource links" on public.workspace_resource_links;
+create policy "Users can read their own resource links"
+  on public.workspace_resource_links for select
+  using (auth.uid() = user_id);
+
+drop policy if exists "Users can create their own resource links" on public.workspace_resource_links;
+create policy "Users can create their own resource links"
+  on public.workspace_resource_links for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can delete their own resource links" on public.workspace_resource_links;
+create policy "Users can delete their own resource links"
+  on public.workspace_resource_links for delete
+  using (auth.uid() = user_id);
