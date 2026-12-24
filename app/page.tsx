@@ -43,6 +43,7 @@ export default function HomePage() {
   const [category, setCategory] = useState<Category>("Projects");
   const [notice, setNotice] = useState("");
   const [aiInstructions, setAiInstructions] = useState("");
+  const [instructionsLoaded, setInstructionsLoaded] = useState(false);
   const [instructionsDraft, setInstructionsDraft] = useState("");
   const [instructionsOpen, setInstructionsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -52,6 +53,7 @@ export default function HomePage() {
     if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
     const savedInstructions = window.localStorage.getItem(instructionsKey);
     if (savedInstructions) setAiInstructions(savedInstructions);
+    setInstructionsLoaded(true);
     try {
       const saved = window.localStorage.getItem(storageKey);
       if (saved) {
@@ -66,8 +68,9 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    if (!instructionsLoaded) return;
     try { window.localStorage.setItem(instructionsKey, aiInstructions); } catch { setNotice("Could not save AI instructions in browser storage."); }
-  }, [aiInstructions]);
+  }, [aiInstructions, instructionsLoaded]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
