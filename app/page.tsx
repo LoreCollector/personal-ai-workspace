@@ -149,6 +149,7 @@ export default function HomePage() {
   }
 
   function deleteResource(id: string) {
+    if (!window.confirm("Permanently delete this resource? This cannot be undone. Export a backup first if you may need it later.")) return;
     setResources((current) => current.filter((item) => item.id !== id));
     setEditorOpen(false);
     setEditingId(null);
