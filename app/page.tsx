@@ -137,6 +137,67 @@ export default function HomePage() {
     showNotice("Resource deleted.");
   }
 
+
+  function exportBackup() {
+    const backup = { format: "personal-ai-workspace-backup", version: 1, exportedAt: new Date().toISOString(), resources };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "personal-ai-workspace-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showNotice("Backup exported. Keep the JSON file somewhere safe.");
+  }
+
+  async function importBackup(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      showNotice("That backup is larger than 10 MB. No data was changed.");
+      return;
+    }
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!parsed || typeof parsed !== "object" || !("format" in parsed) || parsed.format !== "personal-ai-workspace-backup" || !("version" in parsed) || parsed.version !== 1 || !("resources" in parsed) || !Array.isArray(parsed.resources)) {
+        throw new Error("This file is not a supported workspace backup.");
+      }
+      const validCategories = categories.map((item) => item.title);
+      const imported = parsed.resources.map((raw: unknown) => {
+        if (!raw || typeof raw !== "object") throw new Error("A resource in this backup is invalid.");
+        const item = raw as Record<string, unknown>;
+        if (typeof item.id !== "string" || !item.id || typeof item.title !== "string" || !item.title.trim() || typeof item.description !== "string" || typeof item.category !== "string" || !validCategories.includes(item.category as Category) || typeof item.createdAt !== "string") {
+          throw new Error("A resource is missing required information. No data was changed.");
+        }
+        if (item.content !== undefined && typeof item.content !== "string") throw new Error("A resource has invalid content. No data was changed.");
+        if (item.tags !== undefined && (!Array.isArray(item.tags) || !item.tags.every((tag) => typeof tag === "string"))) throw new Error("A resource has invalid tags. No data was changed.");
+        return {
+          id: item.id, title: item.title, description: item.description,
+          content: typeof item.content === "string" ? item.content : "",
+          category: item.category as Category, createdAt: item.createdAt,
+          updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : item.createdAt,
+          folder: typeof item.folder === "string" ? item.folder : "",
+          tags: Array.isArray(item.tags) ? item.tags as string[] : [],
+          pinned: item.pinned === true, archived: item.archived === true,
+        } satisfies Resource;
+      });
+      const existingIds = new Set(resources.map((item) => item.id));
+      const seenIds = new Set<string>();
+      const additions = imported.filter((item) => {
+        if (existingIds.has(item.id) || seenIds.has(item.id)) return false;
+        seenIds.add(item.id);
+        return true;
+      });
+      setResources((current) => [...additions, ...current]);
+      showNotice("Backup checked. Added " + additions.length + " new resources; kept " + (imported.length - additions.length) + " existing or duplicate entries unchanged.");
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : "Could not read that backup. No data was changed.");
+    }
+  }
+
   const toggleTheme = () => setTheme((current) => current === "dark" ? "light" : "dark");
   const home = activePage === "Home";
 
@@ -167,7 +228,7 @@ export default function HomePage() {
       <main className="main">
         <div className="topbar">
           <div className="breadcrumb">Personal workspace / {activePage}</div>
-          <div className="top-actions">
+          <div className="top-actions">\n            <button className="backup-button" onClick={exportBackup}>↓ Export backup</button>\n            <label className="backup-button import-backup">↑ Import backup<input type="file" accept="application/json,.json" onChange={importBackup} /></label>
             <button className="icon-button theme-button" onClick={toggleTheme} aria-label="Toggle color theme">{theme === "dark" ? "☼" : "☾"}</button>
             <span className="profile-chip">Personal workspace</span>
           </div>
