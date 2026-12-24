@@ -283,7 +283,7 @@ export default function HomePage() {
     const now = new Date().toISOString();
     setResources((current) => current.map((item) => {
       if (item.id !== editingId) return item;
-      const snapshot: ResourceVersion = { id: crypto.randomUUID(), savedAt: now, title: item.title, description: item.description, content: item.content ?? "", category: item.category, folder: item.folder ?? "", tags: item.tags ?? [] };
+      const snapshot: ResourceVersion = { id: crypto.randomUUID(), savedAt: now, title: item.title, description: item.description, content: item.content ?? "", category: item.category, folder: item.folder ?? "", tags: item.tags ?? [], relatedIds: item.relatedIds ?? [] };
       return { ...item, title: version.title, description: version.description, content: version.content, category: version.category, folder: version.folder, tags: version.tags, relatedIds: version.relatedIds ?? [], updatedAt: now, history: [snapshot, ...(item.history ?? [])].slice(0, 20) };
     }));
     setTitle(version.title); setDescription(version.description); setContent(version.content);
