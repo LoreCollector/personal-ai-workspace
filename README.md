@@ -17,14 +17,14 @@ A personal workspace for managing projects, documents, code, tools, prompts, ide
 - Dashboard and seven resource categories.
 - Dark and light themes.
 - Search across titles, descriptions, body content, folders, tags, and categories.
-- Create and edit resources with folder and tag metadata.
+- Create and edit resources with folder, tag, and related-resource metadata.
 - Pinning, archiving, and sorting.
 - Markdown editing with GitHub-flavored Markdown preview.
 - Per-resource revision history with restore; the latest 20 saved revisions are retained locally.
-- Workspace-wide edit history.
+- Workspace-wide edit history and cross-resource links.
 - Persistent workspace AI instructions, included in context exports.
 - Markdown AI-context export for active resources.
-- JSON backup export and validated merge import, including revision history.
+- JSON backup export and validated merge import, including revision history, AI instructions, and theme preferences.
 - Confirmation before permanent deletion and before discarding unsaved edits.
 - Backward-compatible browser-local resource storage.
 
