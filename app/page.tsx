@@ -6,7 +6,7 @@ import remarkGfm from "remark-gfm";
 
 type Category = "Projects" | "Documents" | "Code Library" | "Tools & Applications" | "Lists & Checklists" | "Ideas" | "Prompts & AI Outputs";
 type ResourceVersion = { id: string; savedAt: string; title: string; description: string; content: string; category: Category; folder: string; tags: string[] };
-type Resource = { id: string; title: string; description: string; content: string; category: Category; createdAt: string; updatedAt?: string; folder?: string; tags?: string[]; pinned?: boolean; archived?: boolean; history?: ResourceVersion[] };
+type Resource = { id: string; title: string; description: string; content: string; category: Category; createdAt: string; updatedAt?: string; folder?: string; tags?: string[]; pinned?: boolean; archived?: boolean; history?: ResourceVersion[]; relatedIds?: string[] };
 
 const categories: { icon: string; title: Category; description: string }[] = [
   { icon: "▦", title: "Projects", description: "Keep related work, files, tasks, and ideas together." },
@@ -38,6 +38,7 @@ export default function HomePage() {
   const [content, setContent] = useState("");
   const [folder, setFolder] = useState("");
   const [tagsText, setTagsText] = useState("");
+  const [relatedIds, setRelatedIds] = useState<string[]>([]);
   const [showArchived, setShowArchived] = useState(false);
   const [sortOrder, setSortOrder] = useState<"updated" | "created" | "title">("updated");
   const [category, setCategory] = useState<Category>("Projects");
@@ -115,6 +116,7 @@ export default function HomePage() {
     setContent("");
     setFolder("");
     setTagsText("");
+    setRelatedIds([]);
     setCategory(activePage === "Home" ? "Projects" : activePage as Category);
   }
 
@@ -138,14 +140,15 @@ export default function HomePage() {
     setContent(item.content ?? "");
     setFolder(item.folder ?? "");
     setTagsText((item.tags ?? []).join(", "));
+    setRelatedIds(item.relatedIds ?? []);
     setCategory(item.category);
     setPreviewMode(false);
-    setEditorOriginal(JSON.stringify({ title: item.title, description: item.description, content: item.content ?? "", category: item.category, folder: item.folder ?? "", tags: item.tags ?? [] }));
+    setEditorOriginal(JSON.stringify({ title: item.title, description: item.description, content: item.content ?? "", category: item.category, folder: item.folder ?? "", tags: item.tags ?? [], relatedIds: item.relatedIds ?? [] }));
     setEditorOpen(true);
   }
 
   function closeEditor() {
-    const current = JSON.stringify({ title, description, content, category, folder, tags: tagsText.split(",").map((tag) => tag.trim()).filter(Boolean) });
+    const current = JSON.stringify({ title, description, content, category, folder, tags: tagsText.split(",").map((tag) => tag.trim()).filter(Boolean), relatedIds });
     if (editorOriginal && current !== editorOriginal && !window.confirm("Discard your unsaved changes?")) return;
     setEditorOpen(false);
     setEditingId(null);
@@ -158,7 +161,7 @@ export default function HomePage() {
     setResources((current) => current.map((item) => {
       if (item.id !== editingId) return item;
       const snapshot: ResourceVersion = { id: crypto.randomUUID(), savedAt: now, title: item.title, description: item.description, content: item.content ?? "", category: item.category, folder: item.folder ?? "", tags: item.tags ?? [] };
-      return { ...item, title: title.trim(), description: description.trim(), content, category, folder: folder.trim(), tags: tagsText.split(",").map((tag) => tag.trim()).filter(Boolean), updatedAt: now, history: [snapshot, ...(item.history ?? [])].slice(0, 20) };
+      return { ...item, title: title.trim(), description: description.trim(), content, category, folder: folder.trim(), tags: tagsText.split(",").map((tag) => tag.trim()).filter(Boolean), relatedIds, updatedAt: now, history: [snapshot, ...(item.history ?? [])].slice(0, 20) };
     }));
     setEditorOpen(false);
     setEditingId(null);
@@ -209,6 +212,7 @@ export default function HomePage() {
       if ("aiInstructions" in parsed && typeof parsed.aiInstructions !== "string") throw new Error("Backup AI instructions are invalid. No data was changed.");
       if ("theme" in parsed && parsed.theme !== "dark" && parsed.theme !== "light") throw new Error("Backup theme setting is invalid. No data was changed.");
       const validCategories = categories.map((item) => item.title);
+      if (item.relatedIds !== undefined && (!Array.isArray(item.relatedIds) || !item.relatedIds.every((id) => typeof id === "string"))) throw new Error("A resource has invalid related-resource links. No data was changed.");
       const imported = parsed.resources.map((raw: unknown) => {
         if (!raw || typeof raw !== "object") throw new Error("A resource in this backup is invalid.");
         const item = raw as Record<string, unknown>;
@@ -234,6 +238,7 @@ export default function HomePage() {
           tags: Array.isArray(item.tags) ? item.tags as string[] : [],
           pinned: item.pinned === true, archived: item.archived === true,
           history: Array.isArray(item.history) ? item.history as ResourceVersion[] : [],
+          relatedIds: Array.isArray(item.relatedIds) ? item.relatedIds as string[] : [],
         } satisfies Resource;
       });
       const existingIds = new Set(resources.map((item) => item.id));
