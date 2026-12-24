@@ -99,8 +99,15 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
       created_at: version.savedAt
     })));
     if (versionRows.length) {
-      const { error: versionError } = await client.from("workspace_resource_versions").upsert(versionRows, { onConflict: "id" });
-      if (versionError) throw versionError;
+      const { data: existingVersions, error: existingVersionsError } = await client
+        .from("workspace_resource_versions").select("id").eq("user_id", userId);
+      if (existingVersionsError) throw existingVersionsError;
+      const existingVersionIds = new Set((existingVersions ?? []).map((row) => row.id));
+      const newVersions = versionRows.filter((row) => !existingVersionIds.has(row.id));
+      if (newVersions.length) {
+        const { error: versionError } = await client.from("workspace_resource_versions").insert(newVersions);
+        if (versionError) throw versionError;
+      }
     }
 
     const { error: clearLinksError } = await client.from("workspace_resource_links").delete().eq("user_id", userId);
@@ -109,7 +116,7 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
       .filter((relatedId) => items.some((candidate) => candidate.id === relatedId) && relatedId !== item.id)
       .map((relatedId) => ({ user_id: userId, resource_id: item.id, related_resource_id: relatedId })));
     if (linkRows.length) {
-      const { error: linkError } = await client.from("workspace_resource_links").upsert(linkRows, { onConflict: "user_id,resource_id,related_resource_id" });
+      const { error: linkError } = await client.from("workspace_resource_links").insert(linkRows);
       if (linkError) throw linkError;
     }
 
