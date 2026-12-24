@@ -127,3 +127,13 @@ h1 { font-size:30px; line-height:1.15; letter-spacing:-.04em; margin:0; font-wei
   .resource-category { display:none; }
   .row-action { min-width:26px; }
 }
+
+
+/* Portable workspace backup controls */
+.backup-button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:34px; padding:0 10px; border:1px solid var(--border); border-radius:7px; background:var(--surface); color:var(--text-muted); font-size:11px; white-space:nowrap; cursor:pointer; }
+.backup-button:hover { border-color:var(--accent); color:var(--text); }
+.import-backup input { display:none; }
+@media (max-width:760px) {
+  .top-actions { flex-wrap:wrap; justify-content:flex-end; }
+  .backup-button { font-size:10px; padding:0 8px; }
+}
