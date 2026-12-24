@@ -324,7 +324,7 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
 
   return (
     <section aria-label="Cloud account" style={panelStyle}>
-      {!session ? (
+      {!session || authMode === "recovery" ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
           {authMode === "recovery" ? (
             <form onSubmit={saveNewPassword} style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
