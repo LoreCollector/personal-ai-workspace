@@ -108,3 +108,22 @@ h1 { font-size:30px; line-height:1.15; letter-spacing:-.04em; margin:0; font-wei
   .editor-footer { align-items:stretch; flex-direction:column; }
   .editor-footer .modal-actions { justify-content:flex-end; }
 }
+
+
+/* Workspace organization controls */
+.resource-toolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; margin:28px 0 2px; }
+.resource-filter-tabs { display:flex; gap:4px; padding:3px; border:1px solid var(--border); border-radius:8px; background:var(--surface); }
+.filter-tab { border:0; border-radius:6px; padding:7px 12px; background:transparent; color:var(--text-muted); font-size:12px; }
+.filter-tab.active { background:var(--surface-raised); color:var(--text); }
+.sort-control { display:flex; align-items:center; gap:8px; color:var(--text-muted); font-size:12px; }
+.sort-control select { max-width:170px; border:1px solid var(--border); border-radius:7px; background:var(--surface); color:var(--text); padding:7px 9px; font-size:12px; }
+.row-action { flex-shrink:0; min-width:30px; height:30px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--text-muted); font-size:16px; }
+.row-action:hover { border-color:var(--border); background:var(--surface-raised); color:var(--text); }
+@media (max-width:640px) {
+  .resource-toolbar { align-items:flex-start; flex-direction:column; }
+  .sort-control { width:100%; justify-content:space-between; }
+  .sort-control select { flex:1; }
+  .resource-row { gap:7px; padding:12px 9px; }
+  .resource-category { display:none; }
+  .row-action { min-width:26px; }
+}
