@@ -1,27 +1,41 @@
 # Personal AI Workspace
 
-A cloud-hosted, AI-editable workspace for managing projects, knowledge, code, tools, prompts, and other resources.
+A personal workspace for managing projects, documents, code, tools, prompts, ideas, and other resources, with a roadmap toward secure AI-assisted editing and application management.
 
 ## Project specifications
 
 - [Project specification](specifications/PROJECT_SPEC.md)
 - [Workspace Editing Specification (WES)](specifications/WES.md)
 - [Visual Design Specification (VDS)](specifications/VDS.md)
+- [Cloud storage setup and security](specifications/CLOUD_STORAGE_SETUP.md)
+- [Supabase database migration](supabase/migrations/0001_initial_schema.sql)
 
-## Product direction
+## Current application features
 
-The workspace is designed to support both manual editing and AI-assisted management. AI capabilities will be introduced incrementally, with permissions, previews, revision history, and rollback for significant changes.
+- Dashboard with seven resource categories.
+- Dark and light themes.
+- Search across resource titles, descriptions, content, folders, and tags.
+- Create and edit resource records.
+- Folder labels, tags, pinning, archiving, and sorting.
+- JSON backup export and validated import that merges new IDs without overwriting existing records.
+- Confirmation before permanent deletion and before discarding unsaved edits.
+- Backward-compatible browser storage for existing resource records.
 
-## Initial technology direction
+## Current limitations
 
-- Next.js and React
-- Tailwind CSS and reusable design tokens
-- Supabase (PostgreSQL, Auth, and Storage)
-- Monaco Editor for code resources
-- GitHub for source control
+- Resource data is currently stored in the browser that created it. It is not yet synchronized between devices or browsers.
+- The Supabase schema and setup instructions are prepared, but no Supabase project or credentials have been connected.
+- Authentication, cloud synchronization, file uploads, rich document editing, AI integration, and application-level AI controls remain future implementation stages.
 
-## Development status
+## Technology
 
-**Current phase:** Foundation and interface prototype.
+- Next.js / React / TypeScript
+- Tailwind CSS
+- Vercel deployment
+- Supabase PostgreSQL, Auth, and Storage (prepared, not yet connected)
 
-The specifications are the current source of truth for product scope and design decisions. Implementation details may evolve as the application is built and tested.
+## Security and data ownership
+
+The workspace is designed around user-owned data, private storage, database row-level security, exportability, and reversible AI changes. Do not add service-role keys or other secrets to client-side code or commit them to GitHub.
+
+Before relying on the workspace for important information, export periodic JSON backups. Cloud migration must be implemented and verified before browser-local storage is retired.
