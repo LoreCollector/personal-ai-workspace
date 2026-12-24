@@ -211,6 +211,7 @@ export default function HomePage() {
       }
       if ("aiInstructions" in parsed && typeof parsed.aiInstructions !== "string") throw new Error("Backup AI instructions are invalid. No data was changed.");
       if ("theme" in parsed && parsed.theme !== "dark" && parsed.theme !== "light") throw new Error("Backup theme setting is invalid. No data was changed.");
+      const backupData = parsed as Record<string, unknown>;
       const validCategories = categories.map((item) => item.title);
       const imported = parsed.resources.map((raw: unknown) => {
         if (!raw || typeof raw !== "object") throw new Error("A resource in this backup is invalid.");
@@ -249,8 +250,8 @@ export default function HomePage() {
         return true;
       });
       setResources((current) => [...additions, ...current]);
-      if (typeof parsed.aiInstructions === "string") setAiInstructions(parsed.aiInstructions);
-      if (parsed.theme === "dark" || parsed.theme === "light") setTheme(parsed.theme);
+      if (typeof backupData.aiInstructions === "string") setAiInstructions(backupData.aiInstructions);
+      if (backupData.theme === "dark" || backupData.theme === "light") setTheme(backupData.theme);
       setStorageLoaded(true);
       showNotice("Backup checked. Added " + additions.length + " new resources; kept " + (imported.length - additions.length) + " existing or duplicate entries unchanged.");
     } catch (error) {
