@@ -79,7 +79,7 @@ export default function HomePage() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem(themeKey, theme);
+    try { window.localStorage.setItem(themeKey, theme); } catch { setNotice("Theme changes will last for this session because browser storage is unavailable."); }
   }, [theme]);
 
   useEffect(() => {
