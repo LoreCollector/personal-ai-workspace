@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import CloudSync from "../components/CloudSync";
 
 type Category = "Projects" | "Documents" | "Code Library" | "Tools & Applications" | "Lists & Checklists" | "Ideas" | "Prompts & AI Outputs";
 type ResourceVersion = { id: string; savedAt: string; title: string; description: string; content: string; category: Category; folder: string; tags: string[]; relatedIds?: string[] };
@@ -28,6 +29,7 @@ export default function HomePage() {
   const [query, setQuery] = useState("");
   const [resources, setResources] = useState<Resource[]>([]);
   const [storageLoaded, setStorageLoaded] = useState(false);
+  const [cloudActive, setCloudActive] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -83,13 +85,13 @@ export default function HomePage() {
   }, [theme]);
 
   useEffect(() => {
-    if (!storageLoaded) return;
+    if (!storageLoaded || cloudActive) return;
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(resources));
     } catch {
       setNotice("Browser storage is full or unavailable. Export a backup and avoid closing this tab until your data is safe.");
     }
-  }, [resources, storageLoaded]);
+  }, [resources, storageLoaded, cloudActive]);
 
   const visibleCategories = useMemo(() => categories.filter((item) => {
     const pageMatch = activePage === "Home" || item.title === activePage;
@@ -330,6 +332,7 @@ export default function HomePage() {
         <div className="topbar">
           <div className="breadcrumb">Personal workspace / {activePage}</div>
           <div className="top-actions">
+            <CloudSync resources={resources} onCloudLoad={setResources} onCloudState={setCloudActive} />
             <button className="backup-button" onClick={exportAiContext}>✧ AI context</button>
             <button className="backup-button" onClick={exportBackup}>↓ Export backup</button>
             <label className="backup-button import-backup">↑ Import backup<input type="file" accept="application/json,.json" onChange={importBackup} /></label>
@@ -466,7 +469,7 @@ export default function HomePage() {
               <textarea id="resource-content" className="content-editor" value={content} onChange={(event) => setContent(event.target.value)} placeholder="Start writing here..." rows={10} />
               <div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setCreateOpen(false)}>Cancel</button><button type="submit" className="primary-button">Create item</button></div>
             </form>
-            <p className="storage-note">Items are currently saved in this browser only. Cloud storage and account sync will be added later.</p>
+            <p className="storage-note">Items remain in this browser until you sign in and choose to merge them into your private cloud workspace.</p>
           </section>
         </div>
       )}
@@ -503,7 +506,7 @@ export default function HomePage() {
               <div className="editor-footer"><button type="button" className="text-danger" onClick={() => editingId && deleteResource(editingId)}>Delete resource</button><div className="modal-actions"><button type="button" className="secondary-button" onClick={closeEditor}>Cancel</button><button type="submit" className="primary-button">Save changes</button></div></div>
             </form>
             <section className="version-history">{(() => { const current = resources.find((item) => item.id === editingId); return current?.history?.length ? <><div className="version-heading"><strong>Version history</strong><span>{current.history.length} saved versions</span></div>{current.history.map((version) => <div className="version-row" key={version.id}><div><strong>{version.title}</strong><span>{new Date(version.savedAt).toLocaleString()}</span></div><button type="button" className="secondary-button" onClick={() => restoreVersion(version)}>Restore</button></div>)}</> : <div className="version-heading"><strong>Version history</strong><span>Versions appear after you save changes.</span></div>; })()}</section>
-            <p className="storage-note">Your changes and up to 20 previous versions are saved in this browser. Cloud synchronization is not enabled yet.</p>
+            <p className="storage-note">Your changes and revision history are saved in this browser, and sync to your private cloud workspace when signed in.</p>
           </section>
         </div>
       )}
