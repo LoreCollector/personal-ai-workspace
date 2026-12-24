@@ -17,7 +17,7 @@ The application currently stores resource data in the browser. This document pre
 4. In **Project Settings → API**, copy the Project URL and the publishable/anon key.
 5. Add these environment variables to the Vercel project under **Settings → Environment Variables** for Production and Preview:
    - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (use the publishable key; never use the secret/service-role key)
 6. Add the same values to a local `.env.local` only if local development is needed. Never commit `.env.local`.
 7. Redeploy after adding the variables.
 
