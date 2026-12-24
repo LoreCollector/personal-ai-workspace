@@ -175,7 +175,7 @@ export default function HomePage() {
 
   function deleteResource(id: string) {
     if (!window.confirm("Permanently delete this resource? This cannot be undone. Export a backup first if you may need it later.")) return;
-    setResources((current) => current.filter((item) => item.id !== id));
+    setResources((current) => current.filter((item) => item.id !== id).map((item) => ({ ...item, relatedIds: (item.relatedIds ?? []).filter((relatedId) => relatedId !== id) })));
     setEditorOpen(false);
     setEditingId(null);
     showNotice("Resource deleted.");
@@ -226,7 +226,7 @@ export default function HomePage() {
           for (const rawVersion of item.history) {
             if (!rawVersion || typeof rawVersion !== "object") throw new Error("A resource has invalid version history. No data was changed.");
             const version = rawVersion as Record<string, unknown>;
-            if (typeof version.id !== "string" || typeof version.savedAt !== "string" || typeof version.title !== "string" || typeof version.description !== "string" || typeof version.content !== "string" || typeof version.category !== "string" || !validCategories.includes(version.category as Category) || typeof version.folder !== "string" || !Array.isArray(version.tags) || !version.tags.every((tag) => typeof tag === "string")) throw new Error("A resource has invalid version history. No data was changed.");
+            if (typeof version.id !== "string" || typeof version.savedAt !== "string" || typeof version.title !== "string" || typeof version.description !== "string" || typeof version.content !== "string" || typeof version.category !== "string" || !validCategories.includes(version.category as Category) || typeof version.folder !== "string" || !Array.isArray(version.tags) || !version.tags.every((tag) => typeof tag === "string") || (version.relatedIds !== undefined && (!Array.isArray(version.relatedIds) || !version.relatedIds.every((id) => typeof id === "string")))) throw new Error("A resource has invalid version history. No data was changed.");
           }
         }
         return {
