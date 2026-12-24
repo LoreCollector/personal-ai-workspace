@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 type Category = "Projects" | "Documents" | "Code Library" | "Tools & Applications" | "Lists & Checklists" | "Ideas" | "Prompts & AI Outputs";
-type Resource = { id: string; title: string; description: string; content: string; category: Category; createdAt: string; updatedAt?: string };
+type Resource = { id: string; title: string; description: string; content: string; category: Category; createdAt: string; updatedAt?: string; folder?: string; tags?: string[]; pinned?: boolean; archived?: boolean };
 
 const categories: { icon: string; title: Category; description: string }[] = [
   { icon: "▦", title: "Projects", description: "Keep related work, files, tasks, and ideas together." },
@@ -29,6 +29,10 @@ export default function HomePage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [content, setContent] = useState("");
+  const [folder, setFolder] = useState("");
+  const [tagsText, setTagsText] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+  const [sortOrder, setSortOrder] = useState<"updated" | "created" | "title">("updated");
   const [category, setCategory] = useState<Category>("Projects");
   const [notice, setNotice] = useState("");
 
@@ -39,7 +43,7 @@ export default function HomePage() {
       const saved = window.localStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved) as Resource[];
-        setResources(parsed.map((item) => ({ ...item, content: item.content ?? "" })));
+        setResources(parsed.map((item) => ({ ...item, content: item.content ?? "", folder: item.folder ?? "", tags: Array.isArray(item.tags) ? item.tags : [], pinned: item.pinned ?? false, archived: item.archived ?? false })));
       }
     } catch {
       window.localStorage.removeItem(storageKey);
@@ -64,8 +68,14 @@ export default function HomePage() {
   const visibleResources = useMemo(() => resources.filter((item) => {
     const pageMatch = activePage === "Home" || item.category === activePage;
     const q = query.trim().toLowerCase();
-    return pageMatch && (!q || item.title.toLowerCase().includes(q) || item.description.toLowerCase().includes(q) || item.content.toLowerCase().includes(q) || item.category.toLowerCase().includes(q));
-  }), [activePage, query, resources]);
+    return pageMatch && (!!item.archived === showArchived) && (!q || item.title.toLowerCase().includes(q) || item.description.toLowerCase().includes(q) || item.content.toLowerCase().includes(q) || item.category.toLowerCase().includes(q) || (item.folder ?? "").toLowerCase().includes(q) || (item.tags ?? []).some((tag) => tag.toLowerCase().includes(q)));
+  }).sort((a, b) => {
+    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+    if (sortOrder === "title") return a.title.localeCompare(b.title);
+    const aDate = new Date(sortOrder === "created" ? a.createdAt : a.updatedAt ?? a.createdAt).getTime();
+    const bDate = new Date(sortOrder === "created" ? b.createdAt : b.updatedAt ?? b.createdAt).getTime();
+    return bDate - aDate;
+  }), [activePage, query, resources, showArchived, sortOrder]);
 
   function showNotice(message: string) {
     setNotice(message);
@@ -76,6 +86,8 @@ export default function HomePage() {
     setTitle("");
     setDescription("");
     setContent("");
+    setFolder("");
+    setTagsText("");
     setCategory(activePage === "Home" ? "Projects" : activePage as Category);
   }
 
@@ -83,7 +95,7 @@ export default function HomePage() {
     event.preventDefault();
     if (!title.trim()) return;
     const now = new Date().toISOString();
-    const item: Resource = { id: crypto.randomUUID(), title: title.trim(), description: description.trim(), content, category, createdAt: now, updatedAt: now };
+    const item: Resource = { id: crypto.randomUUID(), title: title.trim(), description: description.trim(), content, category, createdAt: now, updatedAt: now, folder: folder.trim(), tags: tagsText.split(",").map((tag) => tag.trim()).filter(Boolean), pinned: false, archived: false };
     setResources((current) => [item, ...current]);
     setActivePage(category);
     setQuery("");
@@ -97,6 +109,8 @@ export default function HomePage() {
     setTitle(item.title);
     setDescription(item.description);
     setContent(item.content ?? "");
+    setFolder(item.folder ?? "");
+    setTagsText((item.tags ?? []).join(", "));
     setCategory(item.category);
     setEditorOpen(true);
   }
@@ -105,11 +119,15 @@ export default function HomePage() {
     event.preventDefault();
     if (!editingId || !title.trim()) return;
     setResources((current) => current.map((item) => item.id === editingId
-      ? { ...item, title: title.trim(), description: description.trim(), content, category, updatedAt: new Date().toISOString() }
+      ? { ...item, title: title.trim(), description: description.trim(), content, category, folder: folder.trim(), tags: tagsText.split(",").map((tag) => tag.trim()).filter(Boolean), updatedAt: new Date().toISOString() }
       : item));
     setEditorOpen(false);
     setEditingId(null);
     showNotice("Changes saved.");
+  }
+
+  function toggleResourceFlag(id: string, flag: "pinned" | "archived") {
+    setResources((current) => current.map((item) => item.id === id ? { ...item, [flag]: !item[flag], updatedAt: new Date().toISOString() } : item));
   }
 
   function deleteResource(id: string) {
@@ -188,8 +206,15 @@ export default function HomePage() {
           </div>
         )}
 
-        {(visibleResources.length > 0 || (!home && visibleCategories.length === 0)) && (
+        {(visibleResources.length > 0 || (!home && visibleCategories.length === 0) || resources.some((item) => activePage === "Home" || item.category === activePage)) && (
           <>
+            <div className="resource-toolbar">
+              <div className="resource-filter-tabs">
+                <button className={!showArchived ? "filter-tab active" : "filter-tab"} onClick={() => setShowArchived(false)}>Active</button>
+                <button className={showArchived ? "filter-tab active" : "filter-tab"} onClick={() => setShowArchived(true)}>Archived</button>
+              </div>
+              <label className="sort-control">Sort <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as "updated" | "created" | "title")}><option value="updated">Recently updated</option><option value="created">Recently created</option><option value="title">Title</option></select></label>
+            </div>
             <div className="section-heading"><h2>{home ? "Your resources" : "Resources"}</h2><span>{visibleResources.length} ITEMS</span></div>
             {visibleResources.length > 0 ? (
               <div className="resource-list">
@@ -197,9 +222,11 @@ export default function HomePage() {
                   <article className="resource-row" key={item.id}>
                     <div className="resource-type">{categories.find((entry) => entry.title === item.category)?.icon}</div>
                     <button className="resource-open" onClick={() => openEditor(item)} aria-label={"Open " + item.title}>
-                      <span className="resource-info"><strong>{item.title}</strong><span>{item.description || (item.content ? item.content.slice(0, 110) : item.category)}</span></span>
+                      <span className="resource-info"><strong>{item.pinned ? "★ " : ""}{item.title}</strong><span>{item.description || (item.content ? item.content.slice(0, 110) : item.category)}{item.folder ? " · " + item.folder : ""}{item.tags?.length ? " · " + item.tags.map((tag) => "#" + tag).join(" ") : ""}</span></span>
                     </button>
                     <span className="resource-category">{item.category}</span>
+                    <button className="row-action" onClick={() => toggleResourceFlag(item.id, "pinned")} aria-label={item.pinned ? "Unpin " + item.title : "Pin " + item.title} title={item.pinned ? "Unpin" : "Pin"}>{item.pinned ? "★" : "☆"}</button>
+                    <button className="row-action" onClick={() => toggleResourceFlag(item.id, "archived")} aria-label={item.archived ? "Restore " + item.title : "Archive " + item.title} title={item.archived ? "Restore" : "Archive"}>{item.archived ? "↶" : "▣"}</button>
                     <button className="delete-button" onClick={() => deleteResource(item.id)} aria-label={"Delete " + item.title}>×</button>
                   </article>
                 ))}
@@ -235,6 +262,10 @@ export default function HomePage() {
               <input id="resource-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Give it a name..." maxLength={100} required autoFocus />
               <label className="field-label" htmlFor="resource-description">Description <span>(optional)</span></label>
               <textarea id="resource-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="A short summary..." rows={2} maxLength={500} />
+              <label className="field-label" htmlFor="resource-folder">Folder <span>(optional)</span></label>
+              <input id="resource-folder" value={folder} onChange={(event) => setFolder(event.target.value)} placeholder="e.g. Research, Website redesign..." maxLength={80} />
+              <label className="field-label" htmlFor="resource-tags">Tags <span>(comma-separated)</span></label>
+              <input id="resource-tags" value={tagsText} onChange={(event) => setTagsText(event.target.value)} placeholder="e.g. important, reference, in progress" maxLength={300} />
               <label className="field-label" htmlFor="resource-content">Content</label>
               <textarea id="resource-content" className="content-editor" value={content} onChange={(event) => setContent(event.target.value)} placeholder="Start writing here..." rows={10} />
               <div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setCreateOpen(false)}>Cancel</button><button type="submit" className="primary-button">Create item</button></div>
@@ -255,6 +286,10 @@ export default function HomePage() {
               <input id="edit-title-input" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} required autoFocus />
               <label className="field-label" htmlFor="edit-description">Description <span>(optional)</span></label>
               <textarea id="edit-description" value={description} onChange={(event) => setDescription(event.target.value)} rows={2} maxLength={500} />
+              <label className="field-label" htmlFor="edit-folder">Folder <span>(optional)</span></label>
+              <input id="edit-folder" value={folder} onChange={(event) => setFolder(event.target.value)} placeholder="e.g. Research, Website redesign..." maxLength={80} />
+              <label className="field-label" htmlFor="edit-tags">Tags <span>(comma-separated)</span></label>
+              <input id="edit-tags" value={tagsText} onChange={(event) => setTagsText(event.target.value)} placeholder="e.g. important, reference, in progress" maxLength={300} />
               <label className="field-label" htmlFor="edit-content">Content</label>
               <textarea id="edit-content" className="content-editor" value={content} onChange={(event) => setContent(event.target.value)} placeholder="Write, paste, or edit your content here..." rows={14} />
               <div className="editor-footer"><button type="button" className="text-danger" onClick={() => editingId && deleteResource(editingId)}>Delete resource</button><div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setEditorOpen(false)}>Cancel</button><button type="submit" className="primary-button">Save changes</button></div></div>
