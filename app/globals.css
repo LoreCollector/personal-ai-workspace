@@ -93,3 +93,18 @@ h1 { font-size:30px; line-height:1.15; letter-spacing:-.04em; margin:0; font-wei
   .resource-category { display:none; }
   .create-modal { padding:19px; }
 }
+
+
+/* Resource editor and openable resource rows */
+.resource-open { flex:1; min-width:0; display:block; border:0; padding:0; background:transparent; color:inherit; text-align:left; }
+.resource-open:hover .resource-info strong { color:var(--accent); }
+.editor-modal { width:min(100%,680px); }
+.content-editor { min-height:220px; line-height:1.6; font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace !important; font-size:12px !important; }
+.editor-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; }
+.editor-footer .modal-actions { margin-top:0; }
+.text-danger { border:0; background:transparent; color:#e07878; font-size:12px; padding:8px 0; }
+.text-danger:hover { color:#ff9696; }
+@media (max-width:640px) {
+  .editor-footer { align-items:stretch; flex-direction:column; }
+  .editor-footer .modal-actions { justify-content:flex-end; }
+}
