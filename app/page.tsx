@@ -5,7 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 type Category = "Projects" | "Documents" | "Code Library" | "Tools & Applications" | "Lists & Checklists" | "Ideas" | "Prompts & AI Outputs";
-type ResourceVersion = { id: string; savedAt: string; title: string; description: string; content: string; category: Category; folder: string; tags: string[] };
+type ResourceVersion = { id: string; savedAt: string; title: string; description: string; content: string; category: Category; folder: string; tags: string[]; relatedIds?: string[] };
 type Resource = { id: string; title: string; description: string; content: string; category: Category; createdAt: string; updatedAt?: string; folder?: string; tags?: string[]; pinned?: boolean; archived?: boolean; history?: ResourceVersion[]; relatedIds?: string[] };
 
 const categories: { icon: string; title: Category; description: string }[] = [
@@ -160,7 +160,7 @@ export default function HomePage() {
     const now = new Date().toISOString();
     setResources((current) => current.map((item) => {
       if (item.id !== editingId) return item;
-      const snapshot: ResourceVersion = { id: crypto.randomUUID(), savedAt: now, title: item.title, description: item.description, content: item.content ?? "", category: item.category, folder: item.folder ?? "", tags: item.tags ?? [] };
+      const snapshot: ResourceVersion = { id: crypto.randomUUID(), savedAt: now, title: item.title, description: item.description, content: item.content ?? "", category: item.category, folder: item.folder ?? "", tags: item.tags ?? [], relatedIds: item.relatedIds ?? [] };
       return { ...item, title: title.trim(), description: description.trim(), content, category, folder: folder.trim(), tags: tagsText.split(",").map((tag) => tag.trim()).filter(Boolean), relatedIds, updatedAt: now, history: [snapshot, ...(item.history ?? [])].slice(0, 20) };
     }));
     setEditorOpen(false);
@@ -284,11 +284,11 @@ export default function HomePage() {
     setResources((current) => current.map((item) => {
       if (item.id !== editingId) return item;
       const snapshot: ResourceVersion = { id: crypto.randomUUID(), savedAt: now, title: item.title, description: item.description, content: item.content ?? "", category: item.category, folder: item.folder ?? "", tags: item.tags ?? [] };
-      return { ...item, title: version.title, description: version.description, content: version.content, category: version.category, folder: version.folder, tags: version.tags, updatedAt: now, history: [snapshot, ...(item.history ?? [])].slice(0, 20) };
+      return { ...item, title: version.title, description: version.description, content: version.content, category: version.category, folder: version.folder, tags: version.tags, relatedIds: version.relatedIds ?? [], updatedAt: now, history: [snapshot, ...(item.history ?? [])].slice(0, 20) };
     }));
     setTitle(version.title); setDescription(version.description); setContent(version.content);
-    setCategory(version.category); setFolder(version.folder); setTagsText(version.tags.join(", "));
-    setEditorOriginal(JSON.stringify({ title: version.title, description: version.description, content: version.content, category: version.category, folder: version.folder, tags: version.tags }));
+    setCategory(version.category); setFolder(version.folder); setTagsText(version.tags.join(", ")); setRelatedIds(version.relatedIds ?? []);
+    setEditorOriginal(JSON.stringify({ title: version.title, description: version.description, content: version.content, category: version.category, folder: version.folder, tags: version.tags, relatedIds: version.relatedIds ?? [] }));
     showNotice("Previous version restored.");
   }
 
@@ -481,6 +481,18 @@ export default function HomePage() {
               <input id="edit-tags" value={tagsText} onChange={(event) => setTagsText(event.target.value)} placeholder="e.g. important, reference, in progress" maxLength={300} />
               <div className="editor-content-heading"><label className="field-label" htmlFor="edit-content">Content</label><div className="preview-toggle"><button type="button" className={!previewMode ? "preview-tab active" : "preview-tab"} onClick={() => setPreviewMode(false)}>Edit</button><button type="button" className={previewMode ? "preview-tab active" : "preview-tab"} onClick={() => setPreviewMode(true)}>Preview</button></div></div>
               {previewMode ? <div className="markdown-preview"><ReactMarkdown remarkPlugins={[remarkGfm]}>{content || "_Nothing to preview yet._"}</ReactMarkdown></div> : <textarea id="edit-content" className="content-editor" value={content} onChange={(event) => setContent(event.target.value)} placeholder="Write, paste, or edit your content here..." rows={14} />}
+              <section className="related-resources">
+                <div className="version-heading"><strong>Related resources</strong><span>Connect items in your workspace</span></div>
+                <div className="related-resource-options">
+                  {resources.filter((item) => item.id !== editingId && !item.archived).map((item) => (
+                    <label key={item.id} className="related-resource-option">
+                      <input type="checkbox" checked={relatedIds.includes(item.id)} onChange={(event) => setRelatedIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} />
+                      <span>{item.title}<small>{item.category}</small></span>
+                    </label>
+                  ))}
+                  {resources.filter((item) => item.id !== editingId && !item.archived).length === 0 && <p className="empty-note">Create another resource to link it here.</p>}
+                </div>
+              </section>
               <div className="editor-footer"><button type="button" className="text-danger" onClick={() => editingId && deleteResource(editingId)}>Delete resource</button><div className="modal-actions"><button type="button" className="secondary-button" onClick={closeEditor}>Cancel</button><button type="submit" className="primary-button">Save changes</button></div></div>
             </form>
             <section className="version-history">{(() => { const current = resources.find((item) => item.id === editingId); return current?.history?.length ? <><div className="version-heading"><strong>Version history</strong><span>{current.history.length} saved versions</span></div>{current.history.map((version) => <div className="version-row" key={version.id}><div><strong>{version.title}</strong><span>{new Date(version.savedAt).toLocaleString()}</span></div><button type="button" className="secondary-button" onClick={() => restoreVersion(version)}>Restore</button></div>)}</> : <div className="version-heading"><strong>Version history</strong><span>Versions appear after you save changes.</span></div>; })()}</section>
