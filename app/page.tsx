@@ -27,6 +27,7 @@ export default function HomePage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editorOriginal, setEditorOriginal] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [content, setContent] = useState("");
@@ -120,7 +121,15 @@ export default function HomePage() {
     setFolder(item.folder ?? "");
     setTagsText((item.tags ?? []).join(", "));
     setCategory(item.category);
+    setEditorOriginal(JSON.stringify({ title: item.title, description: item.description, content: item.content ?? "", category: item.category, folder: item.folder ?? "", tags: item.tags ?? [] }));
     setEditorOpen(true);
+  }
+
+  function closeEditor() {
+    const current = JSON.stringify({ title, description, content, category, folder, tags: tagsText.split(",").map((tag) => tag.trim()).filter(Boolean) });
+    if (editorOriginal && current !== editorOriginal && !window.confirm("Discard your unsaved changes?")) return;
+    setEditorOpen(false);
+    setEditingId(null);
   }
 
   function saveResource(event: React.FormEvent<HTMLFormElement>) {
@@ -131,6 +140,7 @@ export default function HomePage() {
       : item));
     setEditorOpen(false);
     setEditingId(null);
+    setEditorOriginal("");
     showNotice("Changes saved.");
   }
 
@@ -200,6 +210,7 @@ export default function HomePage() {
         return true;
       });
       setResources((current) => [...additions, ...current]);
+      setStorageLoaded(true);
       showNotice("Backup checked. Added " + additions.length + " new resources; kept " + (imported.length - additions.length) + " existing or duplicate entries unchanged.");
     } catch (error) {
       showNotice(error instanceof Error ? error.message : "Could not read that backup. No data was changed.");
@@ -347,9 +358,9 @@ export default function HomePage() {
       )}
 
       {editorOpen && (
-        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditorOpen(false); }}>
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }}>
           <section className="create-modal editor-modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
-            <div className="modal-heading"><div><div className="eyebrow">RESOURCE EDITOR</div><h2 id="edit-title">Edit resource</h2></div><button className="close-button" onClick={() => setEditorOpen(false)} aria-label="Close">×</button></div>
+            <div className="modal-heading"><div><div className="eyebrow">RESOURCE EDITOR</div><h2 id="edit-title">Edit resource</h2></div><button className="close-button" onClick={closeEditor} aria-label="Close">×</button></div>
             <form onSubmit={saveResource}>
               <label className="field-label" htmlFor="edit-category">Resource type</label>
               <select id="edit-category" value={category} onChange={(event) => setCategory(event.target.value as Category)}>{categories.map((item) => <option key={item.title} value={item.title}>{item.title}</option>)}</select>
@@ -363,7 +374,7 @@ export default function HomePage() {
               <input id="edit-tags" value={tagsText} onChange={(event) => setTagsText(event.target.value)} placeholder="e.g. important, reference, in progress" maxLength={300} />
               <label className="field-label" htmlFor="edit-content">Content</label>
               <textarea id="edit-content" className="content-editor" value={content} onChange={(event) => setContent(event.target.value)} placeholder="Write, paste, or edit your content here..." rows={14} />
-              <div className="editor-footer"><button type="button" className="text-danger" onClick={() => editingId && deleteResource(editingId)}>Delete resource</button><div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setEditorOpen(false)}>Cancel</button><button type="submit" className="primary-button">Save changes</button></div></div>
+              <div className="editor-footer"><button type="button" className="text-danger" onClick={() => editingId && deleteResource(editingId)}>Delete resource</button><div className="modal-actions"><button type="button" className="secondary-button" onClick={closeEditor}>Cancel</button><button type="submit" className="primary-button">Save changes</button></div></div>
             </form>
             <p className="storage-note">Your changes are saved in this browser. Cloud sync and version history are not enabled yet.</p>
           </section>
