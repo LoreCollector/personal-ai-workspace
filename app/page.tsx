@@ -180,7 +180,7 @@ export default function HomePage() {
 
 
   function exportBackup() {
-    const backup = { format: "personal-ai-workspace-backup", version: 1, exportedAt: new Date().toISOString(), resources };
+    const backup = { format: "personal-ai-workspace-backup", version: 1, exportedAt: new Date().toISOString(), theme, aiInstructions, resources };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -206,6 +206,8 @@ export default function HomePage() {
       if (!parsed || typeof parsed !== "object" || !("format" in parsed) || parsed.format !== "personal-ai-workspace-backup" || !("version" in parsed) || parsed.version !== 1 || !("resources" in parsed) || !Array.isArray(parsed.resources)) {
         throw new Error("This file is not a supported workspace backup.");
       }
+      if ("aiInstructions" in parsed && typeof parsed.aiInstructions !== "string") throw new Error("Backup AI instructions are invalid. No data was changed.");
+      if ("theme" in parsed && parsed.theme !== "dark" && parsed.theme !== "light") throw new Error("Backup theme setting is invalid. No data was changed.");
       const validCategories = categories.map((item) => item.title);
       const imported = parsed.resources.map((raw: unknown) => {
         if (!raw || typeof raw !== "object") throw new Error("A resource in this backup is invalid.");
@@ -242,6 +244,8 @@ export default function HomePage() {
         return true;
       });
       setResources((current) => [...additions, ...current]);
+      if (typeof parsed.aiInstructions === "string") setAiInstructions(parsed.aiInstructions);
+      if (parsed.theme === "dark" || parsed.theme === "light") setTheme(parsed.theme);
       setStorageLoaded(true);
       showNotice("Backup checked. Added " + additions.length + " new resources; kept " + (imported.length - additions.length) + " existing or duplicate entries unchanged.");
     } catch (error) {
