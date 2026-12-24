@@ -212,10 +212,10 @@ export default function HomePage() {
       if ("aiInstructions" in parsed && typeof parsed.aiInstructions !== "string") throw new Error("Backup AI instructions are invalid. No data was changed.");
       if ("theme" in parsed && parsed.theme !== "dark" && parsed.theme !== "light") throw new Error("Backup theme setting is invalid. No data was changed.");
       const validCategories = categories.map((item) => item.title);
-      if (item.relatedIds !== undefined && (!Array.isArray(item.relatedIds) || !item.relatedIds.every((id) => typeof id === "string"))) throw new Error("A resource has invalid related-resource links. No data was changed.");
       const imported = parsed.resources.map((raw: unknown) => {
         if (!raw || typeof raw !== "object") throw new Error("A resource in this backup is invalid.");
         const item = raw as Record<string, unknown>;
+        if (item.relatedIds !== undefined && (!Array.isArray(item.relatedIds) || !item.relatedIds.every((id) => typeof id === "string"))) throw new Error("A resource has invalid related-resource links. No data was changed.");
         if (typeof item.id !== "string" || !item.id || typeof item.title !== "string" || !item.title.trim() || typeof item.description !== "string" || typeof item.category !== "string" || !validCategories.includes(item.category as Category) || typeof item.createdAt !== "string") {
           throw new Error("A resource is missing required information. No data was changed.");
         }
