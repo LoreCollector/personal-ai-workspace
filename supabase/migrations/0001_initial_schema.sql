@@ -18,7 +18,8 @@ create table if not exists public.workspace_resources (
   pinned boolean not null default false,
   archived boolean not null default false,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique (id, user_id)
 );
 
 create index if not exists workspace_resources_user_updated_idx
@@ -54,10 +55,11 @@ create policy "Users can delete their own workspace resources"
 -- Immutable snapshots are written by the trusted application layer before updates.
 create table if not exists public.workspace_resource_versions (
   id uuid primary key default gen_random_uuid(),
-  resource_id uuid not null references public.workspace_resources(id) on delete cascade,
+  resource_id uuid not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   snapshot jsonb not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  foreign key (resource_id, user_id) references public.workspace_resources(id, user_id) on delete cascade
 );
 
 create index if not exists workspace_resource_versions_resource_idx
