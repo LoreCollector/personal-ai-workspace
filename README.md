@@ -1,41 +1,48 @@
 # Personal AI Workspace
 
-A personal workspace for managing projects, documents, code, tools, prompts, ideas, and other resources, with a roadmap toward secure AI-assisted editing and application management.
+A personal workspace for managing projects, documents, code, tools, prompts, ideas, and reusable workflows, with a roadmap toward secure AI-assisted editing and application management.
 
 ## Project specifications
 
 - [Project specification](specifications/PROJECT_SPEC.md)
-- [Workspace Editing Specification (WES)](specifications/WES.md)
-- [Visual Design Specification (VDS)](specifications/VDS.md)
-- [Cloud storage setup and security](specifications/CLOUD_STORAGE_SETUP.md)
-- [Supabase database migration](supabase/migrations/0001_initial_schema.sql)
+- [Workspace Editing Specification](specifications/WES.md)
+- [Visual Design Specification](specifications/VDS.md)
+- [AI control and permissions](specifications/AI_CONTROL_SPEC.md)
+- [Cloud storage setup](specifications/CLOUD_STORAGE_SETUP.md)
+- [Database migration](supabase/migrations/0001_initial_schema.sql)
+- [Security policy](SECURITY.md)
 
-## Current application features
+## Implemented application features
 
-- Dashboard with seven resource categories.
+- Dashboard and seven resource categories.
 - Dark and light themes.
-- Search across resource titles, descriptions, content, folders, and tags.
-- Create and edit resource records.
-- Folder labels, tags, pinning, archiving, and sorting.
-- JSON backup export and validated import that merges new IDs without overwriting existing records.
+- Search across titles, descriptions, body content, folders, tags, and categories.
+- Create and edit resources with folder and tag metadata.
+- Pinning, archiving, and sorting.
+- Markdown editing with GitHub-flavored Markdown preview.
+- Per-resource revision history with restore; the latest 20 saved revisions are retained locally.
+- Workspace-wide edit history.
+- Persistent workspace AI instructions, included in context exports.
+- Markdown AI-context export for active resources.
+- JSON backup export and validated merge import, including revision history.
 - Confirmation before permanent deletion and before discarding unsaved edits.
-- Backward-compatible browser storage for existing resource records.
+- Backward-compatible browser-local resource storage.
 
 ## Current limitations
 
-- Resource data is currently stored in the browser that created it. It is not yet synchronized between devices or browsers.
-- The Supabase schema and setup instructions are prepared, but no Supabase project or credentials have been connected.
-- Authentication, cloud synchronization, file uploads, rich document editing, AI integration, and application-level AI controls remain future implementation stages.
+- Resource data and preferences are stored in the current browser only. They are not encrypted by this application and do not sync between devices.
+- The Supabase schema and setup guide are prepared, but no Supabase project, credentials, authentication, or cloud synchronization is connected.
+- File uploads, cross-resource relationships, multi-user sharing, AI provider connections, and AI-controlled application editing are not implemented yet.
+- Do not store passwords, API keys, recovery codes, or other secrets in workspace resources.
 
 ## Technology
 
 - Next.js / React / TypeScript
 - Tailwind CSS
 - Vercel deployment
-- Supabase PostgreSQL, Auth, and Storage (prepared, not yet connected)
+- Supabase PostgreSQL, Auth, and Storage (prepared, not connected)
+- React Markdown and remark-gfm for Markdown preview
 
-## Security and data ownership
+## Data safety
 
-The workspace is designed around user-owned data, private storage, database row-level security, exportability, and reversible AI changes. Do not add service-role keys or other secrets to client-side code or commit them to GitHub.
-
-Before relying on the workspace for important information, export periodic JSON backups. Cloud migration must be implemented and verified before browser-local storage is retired.
+Export a JSON backup periodically. Import merges new resource IDs and does not overwrite matching IDs. Cloud migration must be implemented and verified before browser-local storage is retired.
