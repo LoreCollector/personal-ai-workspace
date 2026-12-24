@@ -23,6 +23,10 @@ const storageKey = "personal-ai-workspace.resources.v1";
 const themeKey = "personal-ai-workspace.theme";
 const instructionsKey = "personal-ai-workspace.ai-instructions.v1";
 
+const buildEnvironment = process.env.NEXT_PUBLIC_APP_ENV ?? "local";
+const buildBranch = process.env.NEXT_PUBLIC_APP_BRANCH ?? "local";
+const buildCommit = (process.env.NEXT_PUBLIC_APP_COMMIT ?? "development").slice(0, 7);
+
 export default function HomePage() {
   const [activePage, setActivePage] = useState("Home");
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -330,7 +334,13 @@ export default function HomePage() {
 
       <main className="main">
         <div className="topbar">
-          <div className="breadcrumb">Personal workspace / {activePage}</div>
+          <div className="breadcrumb" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+            <span>Personal workspace / {activePage}</span>
+            <span title={`This site is running the ${buildEnvironment} deployment from ${buildBranch} (commit ${buildCommit}).`} style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid var(--border)", borderRadius: 999, padding: "5px 9px", background: "var(--surface)", color: "var(--text-muted)", fontSize: 10, fontWeight: 700, letterSpacing: ".04em", whiteSpace: "nowrap" }}>
+              <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: buildEnvironment === "production" ? "#22c55e" : buildEnvironment === "preview" ? "#eab308" : "#94a3b8" }} />
+              {buildEnvironment === "production" ? "PRODUCTION" : buildEnvironment === "preview" ? "PREVIEW" : "LOCAL"} · {buildBranch} · {buildCommit}
+            </span>
+          </div>
           <div className="top-actions">
             <CloudSync resources={resources} onCloudLoad={setResources} onCloudState={setCloudActive} />
             <button className="backup-button" onClick={exportAiContext}>✧ AI context</button>
