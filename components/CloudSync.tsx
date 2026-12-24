@@ -26,6 +26,8 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
 
   const [session, setSession] = useState<Session | null>(null);
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authMode, setAuthMode] = useState<"signin" | "signup" | "recovery">("signin");
   const [status, setStatus] = useState("Checking cloud connection…");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -167,7 +169,8 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
       if (sessionError) setError(sessionError.message);
       return applySession(data.session);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "PASSWORD_RECOVERY") setAuthMode("recovery");
       void applySession(nextSession);
     });
     return () => {
@@ -190,37 +193,76 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
     return () => window.clearTimeout(timer);
   }, [supabase, session, cloudReady, resources, syncAll]);
 
-  async function sendSignInLink(event: React.FormEvent<HTMLFormElement>) {
+  async function submitPasswordAuth(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!supabase || !email.trim()) return;
+    if (!supabase || !email.trim() || !password) return;
     setBusy(true);
     setError("");
     try {
-      const { error: signInError } = await supabase.auth.signInWithOtp({
-        email: email.trim(),
-        options: { emailRedirectTo: window.location.origin }
-      });
-      if (signInError) throw signInError;
-      setStatus("Sign-in link sent. Check your email and open the link on this device.");
+      if (authMode === "signup") {
+        const { data, error: authError } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { emailRedirectTo: window.location.origin }
+        });
+        if (authError) throw authError;
+        if (!data.session) {
+          setStatus("Account created. Check your email once to confirm your address, then return here to sign in.");
+        } else {
+          setStatus("Account created and signed in.");
+        }
+      } else {
+        const { error: authError } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password
+        });
+        if (authError) throw authError;
+        setStatus("Signed in successfully.");
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not send sign-in link.");
+      setError(cause instanceof Error ? cause.message : "Authentication failed.");
     } finally {
       setBusy(false);
     }
   }
 
-  async function signInWithGoogle() {
-    if (!supabase) return;
+  async function sendPasswordReset() {
+    if (!supabase || !email.trim()) {
+      setError("Enter your email address first.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
-      const { error: signInError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: window.location.origin }
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin
       });
-      if (signInError) throw signInError;
+      if (resetError) throw resetError;
+      setStatus("Password reset link sent. Use it once to choose a password, then you can sign in with that password.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not start Google sign-in.");
+      setError(cause instanceof Error ? cause.message : "Could not send password reset email.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveNewPassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || password.length < 8) {
+      setError("Choose a password with at least 8 characters.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password });
+      if (updateError) throw updateError;
+      setAuthMode("signin");
+      setPassword("");
+      setStatus("Password updated. You are signed in and can use it for future visits.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update password.");
+    } finally {
       setBusy(false);
     }
   }
@@ -283,13 +325,27 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
   return (
     <section aria-label="Cloud account" style={panelStyle}>
       {!session ? (
-        <form onSubmit={sendSignInLink} style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Cloud account</span>
-          <input aria-label="Email for cloud sign in" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email address" style={{ width: 170, maxWidth: "42vw", padding: "7px 8px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--background)", color: "var(--text)", fontSize: 12 }} />
-          <button type="submit" disabled={busy || !supabase} style={buttonStyle}>{busy ? "Please wait…" : "Email sign-in link"}</button>
-          <span aria-hidden="true" style={{ color: "var(--text-muted)", fontSize: 11 }}>or</span>
-          <button type="button" disabled={busy || !supabase} onClick={signInWithGoogle} style={buttonStyle}>{busy ? "Please wait…" : "Continue with Google"}</button>
-        </form>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
+          {authMode === "recovery" ? (
+            <form onSubmit={saveNewPassword} style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+              <strong style={{ fontSize: 12 }}>Choose a new password</strong>
+              <input aria-label="New password" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" style={{ width: 190, maxWidth: "48vw", padding: "7px 8px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--background)", color: "var(--text)", fontSize: 12 }} />
+              <button type="submit" disabled={busy || !supabase} style={buttonStyle}>{busy ? "Please wait…" : "Save password"}</button>
+            </form>
+          ) : (
+            <form onSubmit={submitPasswordAuth} style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+              <strong style={{ fontSize: 12, color: "var(--text-muted)" }}>{authMode === "signup" ? "Create account" : "Sign in"}</strong>
+              <input aria-label="Email for cloud account" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email address" style={{ width: 170, maxWidth: "42vw", padding: "7px 8px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--background)", color: "var(--text)", fontSize: 12 }} />
+              <input aria-label="Password" type="password" autoComplete={authMode === "signup" ? "new-password" : "current-password"} minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password (8+ characters)" style={{ width: 175, maxWidth: "42vw", padding: "7px 8px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--background)", color: "var(--text)", fontSize: 12 }} />
+              <button type="submit" disabled={busy || !supabase} style={buttonStyle}>{busy ? "Please wait…" : authMode === "signup" ? "Create account" : "Sign in"}</button>
+            </form>
+          )}
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: 11 }}>
+            {authMode !== "recovery" && <button type="button" disabled={busy} onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setError(""); }} style={{ ...buttonStyle, padding: "5px 8px" }}>{authMode === "signin" ? "Create an account" : "Already have an account? Sign in"}</button>}
+            {authMode === "signin" && <button type="button" disabled={busy} onClick={sendPasswordReset} style={{ ...buttonStyle, padding: "5px 8px" }}>Forgot / set password</button>}
+            {authMode === "recovery" && <button type="button" disabled={busy} onClick={() => { setAuthMode("signin"); setPassword(""); }} style={{ ...buttonStyle, padding: "5px 8px" }}>Back to sign in</button>}
+          </div>
+        </div>
       ) : (
         <>
           <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Signed in: {session.user.email}</span>
