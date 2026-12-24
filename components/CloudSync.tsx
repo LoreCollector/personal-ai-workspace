@@ -209,6 +209,22 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
     }
   }
 
+  async function signInWithGoogle() {
+    if (!supabase) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { error: signInError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: window.location.origin }
+      });
+      if (signInError) throw signInError;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not start Google sign-in.");
+      setBusy(false);
+    }
+  }
+
   async function mergeBrowserData() {
     if (!supabase || !session) return;
     setBusy(true);
@@ -271,6 +287,8 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
           <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Cloud account</span>
           <input aria-label="Email for cloud sign in" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email address" style={{ width: 170, maxWidth: "42vw", padding: "7px 8px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--background)", color: "var(--text)", fontSize: 12 }} />
           <button type="submit" disabled={busy || !supabase} style={buttonStyle}>{busy ? "Please wait…" : "Email sign-in link"}</button>
+          <span aria-hidden="true" style={{ color: "var(--text-muted)", fontSize: 11 }}>or</span>
+          <button type="button" disabled={busy || !supabase} onClick={signInWithGoogle} style={buttonStyle}>{busy ? "Please wait…" : "Continue with Google"}</button>
         </form>
       ) : (
         <>
