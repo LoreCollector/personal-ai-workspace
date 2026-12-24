@@ -26,7 +26,7 @@ A personal workspace for managing projects, documents, code, tools, prompts, ide
 - Markdown AI-context export for active resources.
 - JSON backup export and validated merge import, including revision history, AI instructions, and theme preferences.
 - Confirmation before permanent deletion and before discarding unsaved edits.
-- Backward-compatible browser-local resource storage.
+- Backward-compatible browser-local resource storage.\n- Supabase passwordless email sign-in and private per-user resource synchronization.\n- Explicit merge of browser-local resources into cloud storage without overwriting matching cloud IDs.\n- Cloud synchronization of resource metadata, related-resource links, and revision snapshots.
 
 ## Current limitations
 
@@ -40,7 +40,7 @@ A personal workspace for managing projects, documents, code, tools, prompts, ide
 - Next.js / React / TypeScript
 - Tailwind CSS
 - Vercel deployment
-- Supabase PostgreSQL, Auth, and Storage (prepared, not connected)
+- Supabase PostgreSQL, Auth, and private Storage
 - React Markdown and remark-gfm for Markdown preview
 
 ## Data safety
