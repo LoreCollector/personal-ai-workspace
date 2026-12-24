@@ -50,10 +50,14 @@ export default function HomePage() {
   const [historyOpen, setHistoryOpen] = useState(false);
 
   useEffect(() => {
-    const savedTheme = window.localStorage.getItem(themeKey);
-    if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
-    const savedInstructions = window.localStorage.getItem(instructionsKey);
-    if (savedInstructions) setAiInstructions(savedInstructions);
+    try {
+      const savedTheme = window.localStorage.getItem(themeKey);
+      if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
+    } catch { /* Theme falls back to the default when browser storage is unavailable. */ }
+    try {
+      const savedInstructions = window.localStorage.getItem(instructionsKey);
+      if (savedInstructions) setAiInstructions(savedInstructions);
+    } catch { setNotice("AI instructions could not be read from browser storage."); }
     setInstructionsLoaded(true);
     try {
       const saved = window.localStorage.getItem(storageKey);
