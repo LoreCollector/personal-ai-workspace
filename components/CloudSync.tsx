@@ -9,6 +9,14 @@ type Resource = { id: string; title: string; description: string; content: strin
 
 const localStorageKey = "personal-ai-workspace.resources.v1";
 
+function errorMessage(cause: unknown, fallback: string) {
+  if (cause && typeof cause === "object" && "message" in cause) {
+    const message = (cause as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim()) return message;
+  }
+  return cause instanceof Error ? cause.message : fallback;
+}
+
 type Props = {
   resources: Resource[];
   onCloudLoad: (resources: Resource[]) => void;
@@ -161,7 +169,7 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
         }
       } catch (cause) {
         if (!mounted) return;
-        setError(cause instanceof Error ? cause.message : "Could not load cloud data.");
+        setError(errorMessage(cause, "Could not load cloud data. Check the Supabase table permissions and API configuration."));
         setStatus("Could not load cloud data. Your browser data has not been uploaded.");
       }
     };
@@ -171,7 +179,9 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (event === "PASSWORD_RECOVERY") setAuthMode("recovery");
-      void applySession(nextSession);
+      // Supabase advises keeping auth callbacks synchronous. Defer database reads
+      // until after its internal auth lock has been released.
+      window.setTimeout(() => { void applySession(nextSession); }, 0);
     });
     return () => {
       mounted = false;
@@ -186,7 +196,7 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
       void syncAll(supabase, session.user.id, resources)
         .then(() => setStatus("Cloud workspace connected. Changes sync automatically."))
         .catch((cause) => {
-          setError(cause instanceof Error ? cause.message : "Cloud sync failed.");
+          setError(errorMessage(cause, "Cloud sync failed."));
           setStatus("Cloud sync needs attention. Your browser copy is still available.");
         });
     }, 700);
@@ -220,7 +230,7 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
         setStatus("Signed in successfully.");
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Authentication failed.");
+      setError(errorMessage(cause, "Authentication failed."));
     } finally {
       setBusy(false);
     }
@@ -240,7 +250,7 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
       if (resetError) throw resetError;
       setStatus("Password reset link sent. Use it once to choose a password, then you can sign in with that password.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not send password reset email.");
+      setError(errorMessage(cause, "Could not send password reset email."));
     } finally {
       setBusy(false);
     }
@@ -261,7 +271,7 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
       setPassword("");
       setStatus("Password updated. You are signed in and can use it for future visits.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update password.");
+      setError(errorMessage(cause, "Could not update password."));
     } finally {
       setBusy(false);
     }
@@ -292,7 +302,7 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
       setCloudReady(true);
       setStatus("Merge complete. Added " + (merged.length - resources.length) + " browser-only items; existing cloud items were kept.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not merge browser data.");
+      setError(errorMessage(cause, "Could not merge browser data."));
     } finally {
       setBusy(false);
     }
@@ -307,7 +317,7 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
       setCloudReady(true);
       setStatus("Cloud workspace is ready. Your current items are now synced.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not initialize cloud workspace.");
+      setError(errorMessage(cause, "Could not initialize cloud workspace."));
     } finally {
       setBusy(false);
     }
