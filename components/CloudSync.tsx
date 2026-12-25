@@ -20,10 +20,9 @@ function errorMessage(cause: unknown, fallback: string) {
 type Props = {
   resources: Resource[];
   onCloudLoad: (resources: Resource[]) => void;
-  onCloudState: (active: boolean) => void;
 };
 
-export default function CloudSync({ resources, onCloudLoad, onCloudState }: Props) {
+export default function CloudSync({ resources, onCloudLoad }: Props) {
   const supabase = useMemo<SupabaseClient | null>(() => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -138,6 +137,16 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
       const { error: deleteError } = await client.from("workspace_resources").delete().eq("user_id", userId).in("id", staleIds);
       if (deleteError) throw deleteError;
     }
+
+    // Confirm every intended row is readable before reporting a successful sync.
+    const { data: verifiedRows, error: verifyError } = await client
+      .from("workspace_resources").select("id").eq("user_id", userId);
+    if (verifyError) throw verifyError;
+    const verifiedIds = new Set((verifiedRows ?? []).map((row) => row.id));
+    const missingCount = items.filter((item) => !verifiedIds.has(item.id)).length;
+    if (missingCount > 0 || (verifiedRows ?? []).length !== items.length) {
+      throw new Error("Cloud verification failed: " + missingCount + " of " + items.length + " workspace items could not be confirmed as saved.");
+    }
   }, []);
 
   useEffect(() => {
@@ -149,7 +158,6 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
     const applySession = async (nextSession: Session | null) => {
       if (!mounted) return;
       setSession(nextSession);
-      onCloudState(!!nextSession);
       setCloudReady(false);
       setError("");
       if (!nextSession) {
@@ -187,7 +195,7 @@ export default function CloudSync({ resources, onCloudLoad, onCloudState }: Prop
       mounted = false;
       listener.subscription.unsubscribe();
     };
-  }, [supabase, loadCloud, onCloudLoad, onCloudState]);
+  }, [supabase, loadCloud, onCloudLoad]);
 
   useEffect(() => {
     if (!supabase || !session || !cloudReady) return;
