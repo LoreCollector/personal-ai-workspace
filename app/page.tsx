@@ -33,7 +33,6 @@ export default function HomePage() {
   const [query, setQuery] = useState("");
   const [resources, setResources] = useState<Resource[]>([]);
   const [storageLoaded, setStorageLoaded] = useState(false);
-  const [cloudActive, setCloudActive] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -89,13 +88,13 @@ export default function HomePage() {
   }, [theme]);
 
   useEffect(() => {
-    if (!storageLoaded || cloudActive) return;
+    if (!storageLoaded) return;
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(resources));
     } catch {
       setNotice("Browser storage is full or unavailable. Export a backup and avoid closing this tab until your data is safe.");
     }
-  }, [resources, storageLoaded, cloudActive]);
+  }, [resources, storageLoaded]);
 
   const visibleCategories = useMemo(() => categories.filter((item) => {
     const pageMatch = activePage === "Home" || item.title === activePage;
@@ -342,7 +341,7 @@ export default function HomePage() {
             </span>
           </div>
           <div className="top-actions">
-            <CloudSync resources={resources} onCloudLoad={setResources} onCloudState={setCloudActive} />
+            {storageLoaded && <CloudSync resources={resources} onCloudLoad={setResources} />}
             <button className="backup-button" onClick={exportAiContext}>✧ AI context</button>
             <button className="backup-button" onClick={exportBackup}>↓ Export backup</button>
             <label className="backup-button import-backup">↑ Import backup<input type="file" accept="application/json,.json" onChange={importBackup} /></label>
